@@ -10,4 +10,6 @@ Layers
 
 4. Underserved Areas shows the areas in the three counties that are underserved by health facilities.
 
-The map is an interactive map that allows you to see the type of health facility, location etc. Open both the OpenLayers Map and the Leaflet.
+An interactive web map developed using Leaflet to visualize health facilities, sub-county accessibility and underserved areas across Mombasa, Kisii and Isiolo counties. It includes facility-type filtering, map layers and interactive information popups. ( https://mwauranjau.github.io/health-facility-access-webgis/ )
+
+An alternative interactive mapping application developed using OpenLayers. It displays health facilities using different colours based on facility type, alongside county boundaries, sub-county accessibility and underserved areas. It includes a legend, layer controls and interactive popups. ( https://mwauranjau.github.io/health-facility-access-webgis/openlayers )
