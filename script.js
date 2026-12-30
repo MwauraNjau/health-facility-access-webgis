@@ -1,8 +1,9 @@
-// --------------------------------------------------
-// 1. GeoServer service settings
-// --------------------------------------------------
 
-const GEOSERVER = "http://localhost:8080/geoserver";
+// ==================================================
+// 1. GeoServer service settings
+// ==================================================
+
+const GEOSERVER = "https://faqs-fashion-transmitted-terrain.trycloudflare.com/geoserver";
 const WORKSPACE = "health_access";
 
 const WMS_URL = `${GEOSERVER}/${WORKSPACE}/wms`;
@@ -14,9 +15,9 @@ const FACILITIES_WFS =
     `&outputFormat=application/json` +
     `&srsName=EPSG:4326`;
 
-// --------------------------------------------------
-// 2. Initialise Leaflet map
-// --------------------------------------------------
+// ==================================================
+// 2. Initialise map
+// ==================================================
 
 const map = L.map("map").setView([-1.2, 37.8], 6);
 
@@ -28,9 +29,9 @@ const osm = L.tileLayer(
     }
 ).addTo(map);
 
-// --------------------------------------------------
+// ==================================================
 // 3. GeoServer WMS layers
-// --------------------------------------------------
+// ==================================================
 
 const subcountyLayer = L.tileLayer.wms(WMS_URL, {
     layers: "health_access:subcounties_access3counties",
@@ -53,25 +54,46 @@ const countyLayer = L.tileLayer.wms(WMS_URL, {
     version: "1.1.1"
 });
 
-// --------------------------------------------------
-// 4. Facility marker colours
-// --------------------------------------------------
+// ==================================================
+// 4. Layer control - declare before loading facilities
+// ==================================================
+
+const baseMaps = {
+    "OpenStreetMap": osm
+};
+
+const overlayMaps = {
+    "Subcounty access choropleth": subcountyLayer,
+    "Underserved areas": underservedLayer,
+    "County boundaries": countyLayer
+};
+
+const layerControl = L.control.layers(
+    baseMaps,
+    overlayMaps,
+    { collapsed: false }
+).addTo(map);
+
+// ==================================================
+// 5. Facility classification
+// ==================================================
 
 function getProperty(properties, candidates) {
     for (const key of candidates) {
+        const value = properties[key];
+
         if (
-            properties[key] !== undefined &&
-            properties[key] !== null &&
-            String(properties[key]).trim() !== ""
+            value !== undefined &&
+            value !== null &&
+            String(value).trim() !== ""
         ) {
-            return String(properties[key]).trim();
+            return String(value).trim();
         }
     }
 
     return "Not available";
 }
 
-// Classify facilities using their actual GeoJSON fields.
 function facilityType(properties) {
 
     const name = getProperty(properties, [
@@ -86,8 +108,6 @@ function facilityType(properties) {
         "healthcare", "healthca_1"
     ]).toLowerCase();
 
-    // Check facility names first because some source tags
-    // do not accurately describe the named facility.
     if (name.includes("dispensary")) return "Dispensary";
 
     if (
@@ -103,7 +123,6 @@ function facilityType(properties) {
         name.includes("medical center")
     ) return "Clinic";
 
-    // Use the actual GeoServer classification fields.
     if (
         amenity === "hospital" ||
         healthcare === "hospital"
@@ -122,7 +141,6 @@ function facilityType(properties) {
     return "Other";
 }
 
-// Give each category a different colour.
 function facilityColour(type) {
 
     const colours = {
@@ -136,14 +154,16 @@ function facilityColour(type) {
     return colours[type] || "#8e44ad";
 }
 
-// Create the facility marker.
+// ==================================================
+// 6. Create coloured facility markers
+// ==================================================
 
 function makeFacilityMarker(feature, latlng) {
 
     const type = facilityType(feature.properties || {});
 
     return L.circleMarker(latlng, {
-        radius: 7,
+        radius: 8,
         fillColor: facilityColour(type),
         color: "#ffffff",
         weight: 2,
@@ -152,15 +172,64 @@ function makeFacilityMarker(feature, latlng) {
     });
 }
 
+// ==================================================
+// 7. Facility popup
+// ==================================================
 
+function facilityPopup(feature) {
 
+    const p = feature.properties || {};
 
- // --------------------------------------------------
- // 5. Load health facilities using WFS GeoJSON
- // --------------------------------------------------
+    const name = getProperty(p, [
+        "name", "name_en", "name_latin"
+    ]);
 
-let facilitiesLayer;
+    const type = facilityType(p);
+
+    const subcounty = getProperty(p, [
+        "adm2_name", "subcounty", "sub_county"
+    ]);
+
+    const county = getProperty(p, [
+        "adm1_name", "county"
+    ]);
+
+    const operator = getProperty(p, [
+        "operator_t"
+    ]);
+
+    return `
+        <div>
+            <strong>${name}</strong><br>
+            <b>Facility type:</b> ${type}<br>
+            <b>Subcounty:</b> ${subcounty}<br>
+            <b>County:</b> ${county}<br>
+            <b>Operator:</b> ${operator}
+        </div>
+    `;
+}
+
+// ==================================================
+// 8. Load health facilities from public GeoServer
+// ==================================================
+
+let facilitiesLayer = L.geoJSON(null, {
+    pointToLayer: makeFacilityMarker,
+
+    onEachFeature: function(feature, layer) {
+        layer.bindPopup(facilityPopup(feature));
+    }
+}).addTo(map);
+
 let allFacilitiesData = [];
+
+layerControl.addOverlay(
+    facilitiesLayer,
+    "Health facilities (WFS)"
+);
+
+const filter = document.getElementById("facilityFilter");
+const status = document.getElementById("status");
 
 fetch(FACILITIES_WFS)
 
@@ -168,6 +237,7 @@ fetch(FACILITIES_WFS)
         if (!response.ok) {
             throw new Error("WFS HTTP error: " + response.status);
         }
+
         return response.json();
     })
 
@@ -175,111 +245,80 @@ fetch(FACILITIES_WFS)
 
         allFacilitiesData = data.features || [];
 
-        console.log("WFS features received:", allFacilitiesData.length);
-
-        facilitiesLayer = L.geoJSON(
-            {
-                type: "FeatureCollection",
-                features: allFacilitiesData
-            },
-            {
-                pointToLayer: makeFacilityMarker,
-
-                onEachFeature: function(feature, layer) {
-
-                    const p = feature.properties || {};
-
-                    const name = getProperty(p, [
-                        "name", "name_en", "name_latin"
-                    ]);
-
-                    const type = facilityType(p);
-
-                    const subcounty = getProperty(p, [
-                        "adm2_name", "subcounty", "sub_county"
-                    ]);
-
-                    layer.bindPopup(
-                        "<b>Facility:</b> " + name +
-                        "<br><b>Type:</b> " + type +
-                        "<br><b>Subcounty:</b> " + subcounty
-                    );
-                }
-            }
-        ).addTo(map);
-
-        // Register the facility layer in the layer control.
-        layerControl.addOverlay(
-            facilitiesLayer,
-            "Health facilities (WFS)"
+        console.log(
+            "Health facilities received:",
+            allFacilitiesData.length
         );
 
-        // Facility filter.
-        const filter = document.getElementById("facilityFilter");
-
-        if (filter) {
-
-            filter.addEventListener("change", function() {
-
-                const selected = this.value;
-
-                facilitiesLayer.clearLayers();
-
-                const filtered = allFacilitiesData.filter(feature => {
-
-                    const type = facilityType(
-                        feature.properties || {}
-                    );
-
-                    return selected === "all" || type === selected;
-                });
-
-                facilitiesLayer.addData({
-                    type: "FeatureCollection",
-                    features: filtered
-                });
-
-                console.log("Facilities displayed:", filtered.length);
-            });
+        if (allFacilitiesData.length === 0) {
+            throw new Error("GeoServer returned no facility records.");
         }
 
-        document.getElementById("status").textContent =
+        facilitiesLayer.addData({
+            type: "FeatureCollection",
+            features: allFacilitiesData
+        });
+
+        // Zoom to the loaded facility locations.
+        const bounds = facilitiesLayer.getBounds();
+
+        if (bounds.isValid()) {
+            map.fitBounds(bounds.pad(0.15));
+        }
+
+        status.textContent =
             allFacilitiesData.length + " health facilities loaded";
+
+        // ==================================================
+        // 9. Facility type filter
+        // ==================================================
+
+        filter.addEventListener("change", function() {
+
+            const selected = this.value;
+
+            facilitiesLayer.clearLayers();
+
+            const filtered = allFacilitiesData.filter(feature => {
+
+                const type = facilityType(
+                    feature.properties || {}
+                );
+
+                return selected === "all" || type === selected;
+            });
+
+            facilitiesLayer.addData({
+                type: "FeatureCollection",
+                features: filtered
+            });
+
+            status.textContent =
+                filtered.length + " facilities displayed";
+
+            console.log(
+                "Facilities displayed:",
+                filtered.length
+            );
+        });
 
     })
 
     .catch(error => {
 
-        document.getElementById("status").textContent =
-            "Could not load facilities: " + error.message;
+        console.error("Facility loading error:", error);
 
-        console.error("WFS loading error:", error);
+        status.textContent =
+            "Facility loading failed: " + error.message;
     });
 
+// ==================================================
+// 10. Legend
+// ==================================================
 
-// --------------------------------------------------
-// 6. Layer control
-// --------------------------------------------------
-
-const baseMaps = {
-    "OpenStreetMap": osm
-};
-
-const overlayMaps = {
-    "Subcounty access choropleth": subcountyLayer,
-    "Underserved areas": underservedLayer,
-    "County boundaries": countyLayer
-};
-
-const layerControl = L.control.layers(baseMaps, overlayMaps, {
-    collapsed: false
-}).addTo(map);
-
-// --------------------------------------------------
-// 7. Legend
-// --------------------------------------------------
-
-const legend = L.control({ position: "bottomright" });
+const legend = L.control({
+    position: "bottomright"
+});
 
 legend.onAdd = function() {
 
@@ -294,13 +333,17 @@ legend.onAdd = function() {
         <i style="background:#d73027"></i> Above 40%
         <hr>
         <strong>Health facilities</strong><br>
-        <i style="background:#d62828"></i> Hospital<br>
-        <i style="background:#277da1"></i> Health centre<br>
-        <i style="background:#2a9d55"></i> Dispensary<br>
-        <i style="background:#f4a261"></i> Clinic
+        <i style="background:#d62828;border-radius:50%"></i> Hospital<br>
+        <i style="background:#277da1;border-radius:50%"></i> Health centre<br>
+        <i style="background:#2a9d55;border-radius:50%"></i> Dispensary<br>
+        <i style="background:#f4a261;border-radius:50%"></i> Clinic<br>
+        <i style="background:#8e44ad;border-radius:50%"></i> Other
     `;
+
+    L.DomEvent.disableClickPropagation(div);
 
     return div;
 };
 
 legend.addTo(map);
+
