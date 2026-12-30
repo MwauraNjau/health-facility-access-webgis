@@ -137,20 +137,22 @@ function facilityColour(type) {
 }
 
 // Create the facility marker.
+
 function makeFacilityMarker(feature, latlng) {
 
     const type = facilityType(feature.properties || {});
+    const colour = facilityColour(type);
 
-    return L.marker(latlng, {
-        icon: L.divIcon({
-            className: "",
-            html: `<div class="facility-marker"
-                style="background:${facilityColour(type)}"></div>`,
-            iconSize: [13, 13],
-            iconAnchor: [6, 6]
-        })
+    return L.circleMarker(latlng, {
+        radius: 7,
+        fillColor: colour,
+        color: "#ffffff",
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 1
     });
 }
+
 
 
 // --------------------------------------------------
