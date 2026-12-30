@@ -181,33 +181,28 @@ fetch(FACILITIES_WFS)
 
             pointToLayer: makeFacilityMarker,
 
-            onEachFeature: function(feature, layer) {
+           
+onEachFeature: function(feature, layer) {
 
-                const p = feature.properties || {};
+    const p = feature.properties || {};
 
-                const name = getProperty(p, [
-                    "name", "name_en", "name_latin"
-                ]);
+    const name = getProperty(p, [
+        "name", "name_en", "name_latin"
+    ]);
 
-                const type = facilityType(p);
+    const type = facilityType(p);
 
-                const ownership = getProperty(p, [
-                    "ownership", "owner",
-                    "facility_ownership"
-                ]);
+    const subcounty = getProperty(p, [
+        "adm2_name", "subcounty", "sub_county"
+    ]);
 
-                const subcounty = getProperty(p, [
-                    "adm2_name", "subcounty",
-                    "sub_county"
-                ]);
+    layer.bindPopup(
+        "<b>Facility:</b> " + name +
+        "<br><b>Type:</b> " + type +
+        "<br><b>Subcounty:</b> " + subcounty
+    );
+}
 
-                layer.bindPopup(`
-                    <h3>${name}</h3>
-                    <b>Facility type:</b> ${type}<br>
-                    <b>Ownership:</b> ${ownership}<br>
-                    <b>Subcounty:</b> ${subcounty}
-                `);
-            }
 
         }).addTo(map);
 
