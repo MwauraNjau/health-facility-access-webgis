@@ -1,0 +1,49 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Health Facility Access – Leaflet</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+    <h1>Health Facility Access Web GIS</h1>
+    <p>Mombasa, Kisii and Isiolo Counties – Kenya</p>
+</header>
+
+<div id="toolbar">
+
+    <label for="facilityFilter">
+        Filter facilities by type:
+    </label>
+
+    <select id="facilityFilter">
+        <option value="all">All facility types</option>
+        <option value="Hospital">Hospitals</option>
+        <option value="Health Centre">Health Centres</option>
+        <option value="Dispensary">Dispensaries</option>
+        <option value="Clinic">Clinics</option>
+        <option value="Other">Other facilities</option>
+    </select>
+
+    <span id="status">Loading health facilities...</span>
+
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="script.js"></script>
+
+</body>
+</html>
