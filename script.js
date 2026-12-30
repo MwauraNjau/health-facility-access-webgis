@@ -2,7 +2,7 @@
 // 1. GeoServer service settings
 // --------------------------------------------------
 
-const GEOSERVER = "http://localhost:8080/geoserver";
+const GEOSERVER = "https://faqs-fashion-transmitted-terrain.trycloudflare.com/geoserver";
 const WORKSPACE = "health_access";
 
 const WMS_URL = `${GEOSERVER}/${WORKSPACE}/wms`;
