@@ -1,0 +1,200 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+}
+
+header {
+    background: #173b57;
+    color: white;
+    padding: 12px 20px;
+}
+
+header h1 {
+    margin: 0 0 5px;
+    font-size: 23px;
+}
+
+header p {
+    margin: 0;
+    font-size: 14px;
+}
+
+#toolbar {
+    padding: 10px 15px;
+    background: white;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#toolbar button {
+    padding: 7px 14px;
+    border: 1px solid #24476b;
+    border-radius: 4px;
+    background: #24476b;
+    color: white;
+    cursor: pointer;
+}
+
+#toolbar button:hover {
+    background: #376b91;
+}
+
+#facility-status {
+    margin-left: auto;
+    font-size: 12px;
+    color: #24476b;
+}
+
+#map {
+    width: 100%;
+    height: calc(100vh - 125px);
+    min-height: 500px;
+    position: relative;
+}
+
+#layer-panel {
+    position: absolute;
+    z-index: 10;
+    top: 145px;
+    right: 12px;
+    background: white;
+    padding: 12px;
+    border-radius: 5px;
+    box-shadow: 0 1px 6px #777;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#layer-panel label {
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#map-legend {
+    position: absolute;
+    z-index: 20;
+    bottom: 25px;
+    left: 12px;
+    background: white;
+    padding: 12px 15px;
+    border-radius: 6px;
+    box-shadow: 0 1px 6px #777;
+    font-size: 12px;
+    line-height: 22px;
+}
+
+#map-legend h4 {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+#map-legend div {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+#map-legend hr {
+    border: 0;
+    border-top: 1px solid #ddd;
+    margin: 8px 0;
+}
+
+#map-legend .area-symbol {
+    display: inline-block;
+    width: 17px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+#map-legend .facility {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid white;
+    box-shadow: 0 0 0 1px #555;
+    flex-shrink: 0;
+}
+
+#map-legend .hospital {
+    background: #D62828;
+}
+
+#map-legend .centre {
+    background: #277DA1;
+}
+
+#map-legend .dispensary {
+    background: #2A9D55;
+}
+
+#map-legend .clinic {
+    background: #F4A261;
+}
+
+#map-legend .other {
+    background: #8E44AD;
+}
+
+.ol-popup {
+    position: absolute;
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    bottom: 12px;
+    left: -50px;
+    min-width: 220px;
+    max-width: 300px;
+    box-shadow: 0 1px 6px #777;
+}
+
+.ol-popup h3 {
+    margin: 0 20px 10px 0;
+    font-size: 15px;
+    color: #173b57;
+}
+
+.popup-closer {
+    position: absolute;
+    top: 3px;
+    right: 5px;
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+
+    #map {
+        height: 75vh;
+    }
+
+    #layer-panel {
+        top: auto;
+        bottom: 15px;
+        right: 10px;
+    }
+
+    #map-legend {
+        bottom: 15px;
+        left: 10px;
+        max-width: 180px;
+    }
+
+    #facility-status {
+        width: 100%;
+        margin-left: 0;
+    }
+
+}

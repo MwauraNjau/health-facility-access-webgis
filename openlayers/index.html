@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Health Facility Access – OpenLayers</title>
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/ol@9.2.4/ol.css">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>Health Facility Access Web GIS</h1>
+    <p>OpenLayers map – Mombasa, Kisii and Isiolo</p>
+</header>
+
+<div id="toolbar">
+    <strong>Zoom to county:</strong>
+    <button id="mombasaBtn">Mombasa</button>
+    <button id="kisiiBtn">Kisii</button>
+    <button id="isioloBtn">Isiolo</button>
+    <span id="facility-status">Loading health facilities...</span>
+</div>
+
+<div id="map">
+
+    <div id="map-legend">
+
+        <h4>Health Facility Access</h4>
+
+        <strong>Percentage underserved</strong>
+
+        <div><span class="area-symbol" style="background:#238b45"></span>0–10%</div>
+        <div><span class="area-symbol" style="background:#a1d76a"></span>10–20%</div>
+        <div><span class="area-symbol" style="background:#fee08b"></span>20–30%</div>
+        <div><span class="area-symbol" style="background:#f46d43"></span>30–40%</div>
+        <div><span class="area-symbol" style="background:#d73027"></span>Above 40%</div>
+
+        <hr>
+
+        <strong>Health facility types</strong>
+
+        <div><span class="facility hospital"></span>Hospital</div>
+        <div><span class="facility centre"></span>Health Centre</div>
+        <div><span class="facility dispensary"></span>Dispensary</div>
+        <div><span class="facility clinic"></span>Clinic</div>
+        <div><span class="facility other"></span>Other</div>
+
+    </div>
+
+    <div id="popup" class="ol-popup">
+        <button id="popup-closer" class="popup-closer">×</button>
+        <div id="popup-content"></div>
+    </div>
+
+</div>
+
+<div id="layer-panel">
+
+    <strong>Map layers</strong>
+
+    <label>
+        <input type="checkbox" id="subcountyToggle" checked>
+        Subcounty access
+    </label>
+
+    <label>
+        <input type="checkbox" id="facilityToggle" checked>
+        Health facilities
+    </label>
+
+    <label>
+        <input type="checkbox" id="underservedToggle">
+        Underserved areas
+    </label>
+
+    <label>
+        <input type="checkbox" id="countyToggle">
+        County boundaries
+    </label>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ol@9.2.4/dist/ol.js"></script>
+<script src="script.js"></script>
+
+</body>
+</html>
