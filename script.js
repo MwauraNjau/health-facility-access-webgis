@@ -2,7 +2,7 @@
 // 1. GeoServer service settings
 // --------------------------------------------------
 
-const GEOSERVER = "https://faqs-fashion-transmitted-terrain.trycloudflare.com/geoserver";
+const GEOSERVER = "http://localhost:8080/geoserver";
 const WORKSPACE = "health_access";
 
 const WMS_URL = `${GEOSERVER}/${WORKSPACE}/wms`;
@@ -141,11 +141,10 @@ function facilityColour(type) {
 function makeFacilityMarker(feature, latlng) {
 
     const type = facilityType(feature.properties || {});
-    const colour = facilityColour(type);
 
     return L.circleMarker(latlng, {
         radius: 7,
-        fillColor: colour,
+        fillColor: facilityColour(type),
         color: "#ffffff",
         weight: 2,
         opacity: 1,
@@ -155,9 +154,10 @@ function makeFacilityMarker(feature, latlng) {
 
 
 
-// --------------------------------------------------
-// 5. Load health facilities using WFS GeoJSON
-// --------------------------------------------------
+
+ // --------------------------------------------------
+ // 5. Load health facilities using WFS GeoJSON
+ // --------------------------------------------------
 
 let facilitiesLayer;
 let allFacilitiesData = [];
@@ -166,9 +166,8 @@ fetch(FACILITIES_WFS)
 
     .then(response => {
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+            throw new Error("WFS HTTP error: " + response.status);
         }
-
         return response.json();
     })
 
@@ -176,49 +175,46 @@ fetch(FACILITIES_WFS)
 
         allFacilitiesData = data.features || [];
 
-        // Create the facility layer.
-        facilitiesLayer = L.geoJSON(null, {
+        console.log("WFS features received:", allFacilitiesData.length);
 
-            pointToLayer: makeFacilityMarker,
+        facilitiesLayer = L.geoJSON(
+            {
+                type: "FeatureCollection",
+                features: allFacilitiesData
+            },
+            {
+                pointToLayer: makeFacilityMarker,
 
-           
-onEachFeature: function(feature, layer) {
+                onEachFeature: function(feature, layer) {
 
-    const p = feature.properties || {};
+                    const p = feature.properties || {};
 
-    const name = getProperty(p, [
-        "name", "name_en", "name_latin"
-    ]);
+                    const name = getProperty(p, [
+                        "name", "name_en", "name_latin"
+                    ]);
 
-    const type = facilityType(p);
+                    const type = facilityType(p);
 
-    const subcounty = getProperty(p, [
-        "adm2_name", "subcounty", "sub_county"
-    ]);
+                    const subcounty = getProperty(p, [
+                        "adm2_name", "subcounty", "sub_county"
+                    ]);
 
-    layer.bindPopup(
-        "<b>Facility:</b> " + name +
-        "<br><b>Type:</b> " + type +
-        "<br><b>Subcounty:</b> " + subcounty
-    );
-}
+                    layer.bindPopup(
+                        "<b>Facility:</b> " + name +
+                        "<br><b>Type:</b> " + type +
+                        "<br><b>Subcounty:</b> " + subcounty
+                    );
+                }
+            }
+        ).addTo(map);
 
-
-        }).addTo(map);
-
-        // Add the facility layer to the layer control.
+        // Register the facility layer in the layer control.
         layerControl.addOverlay(
             facilitiesLayer,
             "Health facilities (WFS)"
         );
 
-        // Initially display all facilities.
-        facilitiesLayer.addData({
-            type: "FeatureCollection",
-            features: allFacilitiesData
-        });
-
-        // Populate the facility-type dropdown.
+        // Facility filter.
         const filter = document.getElementById("facilityFilter");
 
         if (filter) {
@@ -229,28 +225,26 @@ onEachFeature: function(feature, layer) {
 
                 facilitiesLayer.clearLayers();
 
-                const filteredFeatures = allFacilitiesData.filter(
-                    feature => {
-                        const type = facilityType(
-                            feature.properties || {}
-                        );
+                const filtered = allFacilitiesData.filter(feature => {
 
-                        return selected === "all" ||
-                               type === selected;
-                    }
-                );
+                    const type = facilityType(
+                        feature.properties || {}
+                    );
+
+                    return selected === "all" || type === selected;
+                });
 
                 facilitiesLayer.addData({
                     type: "FeatureCollection",
-                    features: filteredFeatures
+                    features: filtered
                 });
+
+                console.log("Facilities displayed:", filtered.length);
             });
         }
 
         document.getElementById("status").textContent =
-            `${allFacilitiesData.length} health facilities loaded`;
-
-        console.log("Facilities loaded:", allFacilitiesData.length);
+            allFacilitiesData.length + " health facilities loaded";
 
     })
 
@@ -259,7 +253,7 @@ onEachFeature: function(feature, layer) {
         document.getElementById("status").textContent =
             "Could not load facilities: " + error.message;
 
-        console.error("WFS error:", error);
+        console.error("WFS loading error:", error);
     });
 
 
