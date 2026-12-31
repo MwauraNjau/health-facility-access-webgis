@@ -3,7 +3,7 @@
 // --------------------------------------------------
 
 const GEOSERVER =
-    "https://faqs-fashion-transmitted-terrain.trycloudflare.com/geoserver";
+    "https://exemption-developing-weddings-say.trycloudflare.com/geoserver";
 
 const WMS_URL = `${GEOSERVER}/health_access/wms`;
 
