@@ -281,4 +281,3 @@ async function startMap() {
 }
 
 startMap();
-
