@@ -1,349 +1,203 @@
+// Health Facility Access Web GIS - Leaflet static GeoJSON version
+// Data are served from GitHub Pages; no GeoServer/WFS/WMS connection is required.
 
-// ==================================================
-// 1. GeoServer service settings
-// ==================================================
-
-const GEOSERVER = "https://exemption-developing-weddings-say.trycloudflare.com/geoserver";
-const WORKSPACE = "health_access";
-
-const WMS_URL = `${GEOSERVER}/${WORKSPACE}/wms`;
-
-const FACILITIES_WFS =
-    `${GEOSERVER}/${WORKSPACE}/ows?service=WFS` +
-    `&version=1.1.0&request=GetFeature` +
-    `&typeName=health_access:projected_health_facilities` +
-    `&outputFormat=application/json` +
-    `&srsName=EPSG:4326`;
-
-// ==================================================
-// 2. Initialise map
-// ==================================================
-
+const DATA = "./data/";
 const map = L.map("map").setView([-1.2, 37.8], 6);
 
-const osm = L.tileLayer(
-    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 19
-    }
-).addTo(map);
-
-// ==================================================
-// 3. GeoServer WMS layers
-// ==================================================
-
-const subcountyLayer = L.tileLayer.wms(WMS_URL, {
-    layers: "health_access:subcounties_access3counties",
-    format: "image/png",
-    transparent: true,
-    version: "1.1.1"
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
 }).addTo(map);
 
-const underservedLayer = L.tileLayer.wms(WMS_URL, {
-    layers: "health_access:underserved_areas_3counties",
-    format: "image/png",
-    transparent: true,
-    version: "1.1.1"
-});
+const statusEl = document.getElementById("status");
+const filterEl = document.getElementById("facilityFilter");
 
-const countyLayer = L.tileLayer.wms(WMS_URL, {
-    layers: "health_access:projected_county_boundaries",
-    format: "image/png",
-    transparent: true,
-    version: "1.1.1"
-});
-
-// ==================================================
-// 4. Layer control - declare before loading facilities
-// ==================================================
-
-const baseMaps = {
-    "OpenStreetMap": osm
-};
-
-const overlayMaps = {
-    "Subcounty access choropleth": subcountyLayer,
-    "Underserved areas": underservedLayer,
-    "County boundaries": countyLayer
-};
-
-const layerControl = L.control.layers(
-    baseMaps,
-    overlayMaps,
-    { collapsed: false }
-).addTo(map);
-
-// ==================================================
-// 5. Facility classification
-// ==================================================
-
-function getProperty(properties, candidates) {
-    for (const key of candidates) {
-        const value = properties[key];
-
-        if (
-            value !== undefined &&
-            value !== null &&
-            String(value).trim() !== ""
-        ) {
-            return String(value).trim();
-        }
-    }
-
-    return "Not available";
+function setStatus(message) {
+  if (statusEl) statusEl.textContent = message;
 }
 
-function facilityType(properties) {
-
-    const name = getProperty(properties, [
-        "name", "name_en", "name_latin"
-    ]).toLowerCase();
-
-    const amenity = getProperty(properties, [
-        "amenity"
-    ]).toLowerCase();
-
-    const healthcare = getProperty(properties, [
-        "healthcare", "healthca_1"
-    ]).toLowerCase();
-
-    if (name.includes("dispensary")) return "Dispensary";
-
-    if (
-        name.includes("health centre") ||
-        name.includes("health center")
-    ) return "Health Centre";
-
-    if (name.includes("hospital")) return "Hospital";
-
-    if (
-        name.includes("clinic") ||
-        name.includes("medical centre") ||
-        name.includes("medical center")
-    ) return "Clinic";
-
-    if (
-        amenity === "hospital" ||
-        healthcare === "hospital"
-    ) return "Hospital";
-
-    if (
-        amenity === "clinic" ||
-        healthcare === "clinic"
-    ) return "Clinic";
-
-    if (
-        healthcare === "general" ||
-        healthcare === "counselling"
-    ) return "Health Centre";
-
-    return "Other";
+function valueOf(properties, names, fallback = "") {
+  const p = properties || {};
+  const keys = Object.keys(p);
+  for (const name of names) {
+    const key = keys.find(k => k.toLowerCase() === name.toLowerCase());
+    if (key !== undefined && p[key] !== null && p[key] !== "") return p[key];
+  }
+  return fallback;
 }
 
-function facilityColour(type) {
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
 
-    const colours = {
-        "Hospital": "#d62828",
-        "Health Centre": "#277da1",
-        "Dispensary": "#2a9d55",
-        "Clinic": "#f4a261",
-        "Other": "#8e44ad"
+function facilityType(p) {
+  const raw = [
+    valueOf(p, ["healthcare", "healthca_1"]),
+    valueOf(p, ["amenity"]),
+    valueOf(p, ["name", "name_en", "name_latin"])
+  ].join(" ").toLowerCase();
+
+  if (/hospital/.test(raw)) return "Hospital";
+  if (/health.?cent(re|er)/.test(raw)) return "Health Centre";
+  if (/dispensary/.test(raw)) return "Dispensary";
+  if (/clinic|medical.?centre|medical.?center/.test(raw)) return "Clinic";
+  return "Other";
+}
+
+const facilityColours = {
+  "Hospital": "#d62828",
+  "Health Centre": "#277da1",
+  "Dispensary": "#2a9d55",
+  "Clinic": "#f4a261",
+  "Other": "#8e44ad"
+};
+
+function facilityPopup(p) {
+  const name = valueOf(p, ["name", "name_en", "name_latin"], "Unnamed facility");
+  const county = valueOf(p, ["adm1_name", "county", "county_name"], "Not recorded");
+  const subcounty = valueOf(p, ["adm2_name", "subcounty", "subcounty_name"], "Not recorded");
+  const operator = valueOf(p, ["operator_t", "operator", "operator_type"], "Not recorded");
+  return `<div class="popup-card"><b>${esc(name)}</b><br>
+    <b>Type:</b> ${esc(facilityType(p))}<br>
+    <b>County:</b> ${esc(county)}<br>
+    <b>Subcounty:</b> ${esc(subcounty)}<br>
+    <b>Operator:</b> ${esc(operator)}</div>`;
+}
+
+function accessStyle(feature) {
+  const p = feature.properties || {};
+  const n = Number(valueOf(p, ["pct_undrsv"], NaN));
+  let fill = "#d9d9d9";
+  if (Number.isFinite(n)) {
+    if (n <= 20) fill = "#edf8e9";
+    else if (n <= 40) fill = "#bae4b3";
+    else if (n <= 60) fill = "#74c476";
+    else if (n <= 80) fill = "#31a354";
+    else fill = "#006d2c";
+  }
+  return { color: "#52616b", weight: 1, fillColor: fill, fillOpacity: 0.65 };
+}
+
+function accessPopup(p) {
+  const subcounty = valueOf(p, ["adm2_name", "subcounty", "subcounty_name"], "Subcounty not recorded");
+  const pct = valueOf(p, ["pct_undrsv"], "Not recorded");
+  return `<b>${esc(subcounty)}</b><br>Underserved: ${esc(pct)}${pct === "Not recorded" ? "" : "%"}`;
+}
+
+function polygonPopup(p) {
+  const county = valueOf(p, ["adm1_name", "county", "county_name", "name"], "Area");
+  return `<b>${esc(county)}</b>`;
+}
+
+async function loadGeoJSON(filename) {
+  const response = await fetch(DATA + filename, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`${filename}: HTTP ${response.status}`);
+  return response.json();
+}
+
+async function startMap() {
+  setStatus("Loading map data…");
+  try {
+    const [facilitiesData, countiesData, accessData, underservedData] = await Promise.all([
+      loadGeoJSON("health_facilities.geojson"),
+      loadGeoJSON("county_boundaries.geojson"),
+      loadGeoJSON("subcounty_access.geojson"),
+      loadGeoJSON("underserved_areas.geojson")
+    ]);
+
+    const countiesLayer = L.geoJSON(countiesData, {
+      style: { color: "#263238", weight: 2, fillColor: "#ffffff", fillOpacity: 0.03 },
+      onEachFeature: (f, layer) => layer.bindPopup(polygonPopup(f.properties))
+    });
+
+    const accessLayer = L.geoJSON(accessData, {
+      style: accessStyle,
+      onEachFeature: (f, layer) => layer.bindPopup(accessPopup(f.properties || {}))
+    });
+
+    const underservedLayer = L.geoJSON(underservedData, {
+      style: { color: "#b71c1c", weight: 1.5, fillColor: "#ef5350", fillOpacity: 0.48 },
+      onEachFeature: (f, layer) => layer.bindPopup(polygonPopup(f.properties || {}) + "<br><b>Underserved area</b>")
+    });
+
+    const facilitiesLayer = L.geoJSON(facilitiesData, {
+      pointToLayer: (feature, latlng) => {
+        const type = facilityType(feature.properties || {});
+        return L.circleMarker(latlng, {
+          radius: 6, color: "#ffffff", weight: 1.2,
+          fillColor: facilityColours[type], fillOpacity: 0.95
+        });
+      },
+      onEachFeature: (feature, layer) => {
+        layer.bindPopup(facilityPopup(feature.properties || {}));
+        layer.featureType = facilityType(feature.properties || {});
+      }
+    });
+
+    facilitiesLayer.addTo(map);
+    accessLayer.addTo(map);
+    countiesLayer.addTo(map);
+    underservedLayer.addTo(map);
+
+    const overlays = {
+      "Health facilities": facilitiesLayer,
+      "Subcounty underserved percentage": accessLayer,
+      "Underserved areas": underservedLayer,
+      "County boundaries": countiesLayer
     };
+    L.control.layers(null, overlays, { collapsed: false }).addTo(map);
 
-    return colours[type] || "#8e44ad";
-}
-
-// ==================================================
-// 6. Create coloured facility markers
-// ==================================================
-
-function makeFacilityMarker(feature, latlng) {
-
-    const type = facilityType(feature.properties || {});
-
-    return L.circleMarker(latlng, {
-        radius: 8,
-        fillColor: facilityColour(type),
-        color: "#ffffff",
-        weight: 2,
-        opacity: 1,
-        fillOpacity: 1
-    });
-}
-
-// ==================================================
-// 7. Facility popup
-// ==================================================
-
-function facilityPopup(feature) {
-
-    const p = feature.properties || {};
-
-    const name = getProperty(p, [
-        "name", "name_en", "name_latin"
-    ]);
-
-    const type = facilityType(p);
-
-    const subcounty = getProperty(p, [
-        "adm2_name", "subcounty", "sub_county"
-    ]);
-
-    const county = getProperty(p, [
-        "adm1_name", "county"
-    ]);
-
-    const operator = getProperty(p, [
-        "operator_t"
-    ]);
-
-    return `
-        <div>
-            <strong>${name}</strong><br>
-            <b>Facility type:</b> ${type}<br>
-            <b>Subcounty:</b> ${subcounty}<br>
-            <b>County:</b> ${county}<br>
-            <b>Operator:</b> ${operator}
-        </div>
-    `;
-}
-
-// ==================================================
-// 8. Load health facilities from public GeoServer
-// ==================================================
-
-let facilitiesLayer = L.geoJSON(null, {
-    pointToLayer: makeFacilityMarker,
-
-    onEachFeature: function(feature, layer) {
-        layer.bindPopup(facilityPopup(feature));
+    if (filterEl) {
+      filterEl.innerHTML = `
+        <option value="all">All facility types</option>
+        <option value="Hospital">Hospitals</option>
+        <option value="Health Centre">Health Centres</option>
+        <option value="Dispensary">Dispensaries</option>
+        <option value="Clinic">Clinics</option>
+        <option value="Other">Other facilities</option>`;
+      filterEl.addEventListener("change", () => {
+        const selected = filterEl.value;
+        facilitiesLayer.eachLayer(layer => {
+          const show = selected === "all" || layer.featureType === selected;
+          layer.setStyle({
+            opacity: show ? 1 : 0,
+            fillOpacity: show ? 0.95 : 0,
+            radius: show ? 6 : 0
+          });
+        });
+      });
     }
-}).addTo(map);
 
-let allFacilitiesData = [];
+    const legend = L.control({ position: "bottomright" });
+    legend.onAdd = () => {
+      const div = L.DomUtil.create("div", "info legend");
+      div.style.cssText = "background:white;padding:10px 12px;border-radius:5px;box-shadow:0 1px 5px #777;line-height:1.6;font:12px Arial";
+      div.innerHTML = "<b>Health facilities</b><br>" +
+        Object.entries(facilityColours).map(([name, colour]) =>
+          `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colour};margin-right:6px"></span>${name}`
+        ).join("<br>") +
+        "<hr style='margin:6px 0'><b>Underserved (%)</b><br>" +
+        [["#edf8e9","0–20"],["#bae4b3","21–40"],["#74c476","41–60"],["#31a354","61–80"],["#006d2c","81–100"]]
+          .map(([colour, label]) => `<span style="display:inline-block;width:13px;height:10px;background:${colour};margin-right:6px"></span>${label}`)
+          .join("<br>") +
+        "<br><span style='display:inline-block;width:13px;height:10px;background:#ef5350;margin-right:6px'></span>Underserved areas";
+      return div;
+    };
+    legend.addTo(map);
 
-layerControl.addOverlay(
-    facilitiesLayer,
-    "Health facilities (WFS)"
-);
+    const bounds = countiesLayer.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
+    else if (facilitiesLayer.getBounds().isValid()) map.fitBounds(facilitiesLayer.getBounds(), { padding: [20, 20] });
 
-const filter = document.getElementById("facilityFilter");
-const status = document.getElementById("status");
+    const facilityCount = facilitiesLayer.getLayers().length;
+    setStatus(`Loaded ${facilityCount} health facilities and all 4 GIS layers.`);
+  } catch (error) {
+    console.error(error);
+    setStatus("Could not load one or more GeoJSON files. Check the data/ filenames and GitHub Pages deployment.");
+    alert(`Map data loading error:\n${error.message}`);
+  }
+}
 
-fetch(FACILITIES_WFS)
-
-    .then(response => {
-        if (!response.ok) {
-            throw new Error("WFS HTTP error: " + response.status);
-        }
-
-        return response.json();
-    })
-
-    .then(data => {
-
-        allFacilitiesData = data.features || [];
-
-        console.log(
-            "Health facilities received:",
-            allFacilitiesData.length
-        );
-
-        if (allFacilitiesData.length === 0) {
-            throw new Error("GeoServer returned no facility records.");
-        }
-
-        facilitiesLayer.addData({
-            type: "FeatureCollection",
-            features: allFacilitiesData
-        });
-
-        // Zoom to the loaded facility locations.
-        const bounds = facilitiesLayer.getBounds();
-
-        if (bounds.isValid()) {
-            map.fitBounds(bounds.pad(0.15));
-        }
-
-        status.textContent =
-            allFacilitiesData.length + " health facilities loaded";
-
-        // ==================================================
-        // 9. Facility type filter
-        // ==================================================
-
-        filter.addEventListener("change", function() {
-
-            const selected = this.value;
-
-            facilitiesLayer.clearLayers();
-
-            const filtered = allFacilitiesData.filter(feature => {
-
-                const type = facilityType(
-                    feature.properties || {}
-                );
-
-                return selected === "all" || type === selected;
-            });
-
-            facilitiesLayer.addData({
-                type: "FeatureCollection",
-                features: filtered
-            });
-
-            status.textContent =
-                filtered.length + " facilities displayed";
-
-            console.log(
-                "Facilities displayed:",
-                filtered.length
-            );
-        });
-
-    })
-
-    .catch(error => {
-
-        console.error("Facility loading error:", error);
-
-        status.textContent =
-            "Facility loading failed: " + error.message;
-    });
-
-// ==================================================
-// 10. Legend
-// ==================================================
-
-const legend = L.control({
-    position: "bottomright"
-});
-
-legend.onAdd = function() {
-
-    const div = L.DomUtil.create("div", "legend");
-
-    div.innerHTML = `
-        <strong>Percentage underserved</strong><br>
-        <i style="background:#238b45"></i> 0–10%<br>
-        <i style="background:#a1d76a"></i> 10–20%<br>
-        <i style="background:#fee08b"></i> 20–30%<br>
-        <i style="background:#f46d43"></i> 30–40%<br>
-        <i style="background:#d73027"></i> Above 40%
-        <hr>
-        <strong>Health facilities</strong><br>
-        <i style="background:#d62828;border-radius:50%"></i> Hospital<br>
-        <i style="background:#277da1;border-radius:50%"></i> Health centre<br>
-        <i style="background:#2a9d55;border-radius:50%"></i> Dispensary<br>
-        <i style="background:#f4a261;border-radius:50%"></i> Clinic<br>
-        <i style="background:#8e44ad;border-radius:50%"></i> Other
-    `;
-
-    L.DomEvent.disableClickPropagation(div);
-
-    return div;
-};
-
-legend.addTo(map);
-
+startMap();
