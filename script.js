@@ -3,7 +3,7 @@
 // 1. GeoServer service settings
 // ==================================================
 
-const GEOSERVER = "https://faqs-fashion-transmitted-terrain.trycloudflare.com/geoserver";
+const GEOSERVER = "https://exemption-developing-weddings-say.trycloudflare.com/geoserver";
 const WORKSPACE = "health_access";
 
 const WMS_URL = `${GEOSERVER}/${WORKSPACE}/wms`;
